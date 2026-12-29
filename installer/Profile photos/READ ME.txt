@@ -1,0 +1,2 @@
+Put a photo here named after the profile, for example Sam.jpg.
+JPG or PNG, square works best. Then run Install Glass Home again.

@@ -1,0 +1,18 @@
+Photographs, from the Ubuntu, Ubuntu MATE and Ubuntu Budgie wallpaper packages
+m1.jpg  TCP118v1_by_Tiziano_Consonni.jpg  Tiziano Consonni  CC BY-SA 2.0  cropped and resized
+m2.jpg  sea_sky_light_by_didier_baertschiger.jpg  Didier Baertschiger  CC0  cropped and resized
+m3.jpg  DSC2943_by_kcpru.jpg  kcpru  CC BY-SA 4.0  cropped and resized
+m4.jpg  in_the_woods_by_gregor.jpg  gregor  CC BY-SA 4.0  cropped and resized
+d1.jpg  mountain-lake_by_william_beckwith.jpg  William Beckwith  CC BY-SA 4.0  cropped and resized
+d2.jpg  andrew-ridley-54228.jpg  Andrew Ridley  CC BY-SA 4.0  cropped and resized
+d3.jpg  cloudy_hills_by_the5heepdev.jpg  the5sheepdev  CC BY-SA 4.0  cropped and resized
+d4.jpg  nattu-adnan-328570.jpg  Nattu Adnan  CC BY-SA 4.0  cropped and resized
+d5.jpg  On_top_of_the_Rubihorn_by_Matthias_Niess.jpg  Matthias Niess  CC BY-SA 2.0  cropped and resized
+e1.jpg  Mirror_by_Uday_Nakade.jpg  Uday Nakade  CC BY-SA 4.0  cropped and resized
+e2.jpg  boats-3051610cosmic.jpg  Quangpraha  CC0  cropped and resized
+e3.jpg  Halifax_Sunset_by_Vlad_Drobinin.jpg  Vlad Drobinin  CC BY-SA 2.0  cropped and resized
+e4.jpg  tommy-lisbin-189189.jpg  Tommy Lisbin  CC BY-SA 4.0  cropped and resized
+n1.jpg  stefan-stefancik-105374.jpg  Stefan Stefancik  CC BY-SA 4.0  cropped and resized
+n2.jpg  kristopher-roller-110203.jpg  Kristopher Roller  CC BY-SA 4.0  cropped and resized
+n3.jpg  starry-night_by_adrian_pelletier.jpg  Adrian Pelletier  CC0  cropped and resized
+Licences: https://creativecommons.org/licenses/by-sa/4.0/  /by-sa/2.0/  /publicdomain/zero/1.0/
