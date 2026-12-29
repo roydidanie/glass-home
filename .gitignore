@@ -1,0 +1,11 @@
+# Never commit a signing key
+*.jks
+*.keystore
+*.apk
+*.idsig
+out/
+installer/tv-address.txt
+installer/home-screen-log.txt
+installer/Profile photos/*
+installer/My wallpapers/*
+!installer/*/READ ME.txt
