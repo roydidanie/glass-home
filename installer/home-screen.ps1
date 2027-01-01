@@ -19,7 +19,7 @@ if (-not $Tv) {
     if ($Last) { Write-Host "Press Enter to use the last address: $Last" }
     $Tv = (Read-Host "Type the 'IP address & Port' shown there").Trim(); if (-not $Tv) { $Tv = $Last }
 }
-if ($Tv -notmatch "^[A-Za-z0-9.\-]+:\d{1,5}$") { Stop-Here "'$Tv' needs to look like 192.168.1.7:43943" }
+if ($Tv -notmatch "^[A-Za-z0-9.\-]+:\d{1,5}$") { Stop-Here "'$Tv' needs to look like 192.168.1.20:40123" }
 & $Adb connect $Tv 2>&1 | ForEach-Object { Write-Host "$_" }
 function Tv-Run([string]$c) { (& $Adb -s $Tv shell $c 2>&1 | Out-String).Trim() }
 if ((& $Adb -s $Tv get-state 2>&1 | Out-String).Trim() -ne "device") { Stop-Here "Could not reach the TV. Check the address; the port changes. Nothing was changed." }

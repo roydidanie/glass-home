@@ -10,10 +10,11 @@ A clean, ad-free home screen for Android TV and Google TV, with real photo backg
 
 ## What it does
 - A dock for up to nine apps, and a grid of the rest. Hold OK on an app to move or hide it.
-- Weather, headlines, football and basketball scores, and what is playing now
+- Weather, headlines that change every minute, football and basketball scores, and what is playing now
 - 16 landscape photos that follow the time of day, or your own photos
 - Clear, frosted, tinted or solid glass. Tinted glass tints the app icons too.
 - Quick controls, search, profiles, HDMI inputs and a screensaver clock
+- A button helper that keeps the remote's Settings and Live TV buttons working
 - A plain safety screen if the app ever fails three times in a row
 
 ## What you need
@@ -29,7 +30,10 @@ A clean, ad-free home screen for Android TV and Google TV, with real photo backg
    ```
 4. Double-click **Install Glass Home** and type the address on the main Wireless debugging screen. Its port is different from the pairing one.
 
-Glass Home is now a normal app. Your old home screen is unchanged.
+Glass Home is now a normal app. Your old home screen is unchanged. To update later, download the new zip and run **Install Glass Home** again.
+
+### Remote buttons
+With Google's home screen turned off, the remote's Settings and Live TV buttons can stop working. The installer offers to turn on a button helper that fixes this in every app. If a button still does nothing, open Glass Home's Settings > Remote, choose it, then press it on the remote to teach it. If you bring Google TV back, the helper leaves the buttons to it.
 
 ## Make it your home screen (optional)
 Double-click **Make Glass Home my home screen**. It checks that Glass Home runs steadily, switches, presses Home to test it, and puts everything back if the test fails. If the TV insists on its own home screen, the script turns off Google's home screen and setup app. It does not uninstall them.
@@ -41,7 +45,7 @@ Do not uninstall Glass Home while it is your home screen. Restore Google TV firs
 Turn off Wireless debugging when you have finished.
 
 ## Privacy
-Glass Home has no account, ads or tracking. It contacts Open-Meteo for weather and city search, BBC News for headlines, and TheSportsDB for matches. Your TV's time zone is used to guess your city. Now playing needs notification access, which Android grants as a whole; the app uses it only to see and control what is playing.
+Glass Home has no account, ads or tracking. It contacts Open-Meteo for weather and city search, BBC News for headlines, and TheSportsDB for matches. Your TV's time zone is used to guess your city. Now playing needs notification access, which Android grants as a whole; the app uses it only to see and control what is playing. The optional button helper uses Android's Accessibility access. It sees button presses only, cannot read the screen and sends nothing anywhere.
 
 ## Known limits
 - Live scores come from a free service, so they can be late or missing.

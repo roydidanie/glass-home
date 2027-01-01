@@ -90,15 +90,25 @@ final class Views {
         }
     }
     static final class News extends Base {
-        Data d; int at; boolean online; News(Context c, Watch w) { super(c, "News", w); grow = 1.03f; says("News", ""); }
+        Data d; int at, from; float move = 1f; boolean online; News(Context c, Watch w) { super(c, "News", w); grow = 1.03f; says("News", ""); }
         @Override protected void onDraw(Canvas c) {
             RectF q = box(); Draw.glass(c, this, q, Look.now.corner(12, 26, 38), isFocused()); float x = U.p(25), w = q.width() - 2 * x;
             TextPaint a = U.text(18, Look.now.accent(), U.semi), b = U.text(24, -1, U.semi), s = U.text(18, 0xD9FFFFFF, U.medium); c.drawText(d.news.isEmpty() ? "News" : d.oldNews() ? "Saved earlier" : "BBC " + d.topic(), x, U.p(42), a);
-            boolean some = !d.news.isEmpty(); if (some) at %= d.news.size(); String t = some ? d.news.get(at) : online ? "Getting the headlines" : "Waiting for internet";
+            boolean some = !d.news.isEmpty(); if (some) { at %= d.news.size(); from %= d.news.size(); }
+            if (some && move < 1f) { c.save(); c.clipRect(U.p(8), 0, q.width() - U.p(8), q.height()); line(c, d.news.get(from), b, x - move * q.width(), w, 1f - move); line(c, d.news.get(at), b, x + (1f - move) * q.width(), w, move); c.restore(); }
+            else line(c, some ? d.news.get(at) : online ? "Getting the headlines" : "Waiting for internet", b, x, w, 1f);
+            Paint o = new Paint(Paint.ANTI_ALIAS_FLAG); if (some) for (int i = 0; i < d.news.size(); i++) { o.setColor(i == at ? 0xFFFFFFFF : 0x59FFFFFF); c.drawCircle(x + U.p(4 + i * 14), U.p(140), U.p(i == at ? 4 : 3), o); }
+        }
+        /** Slides to the next headline. */
+        void next() {
+            int n = d.news.size(); if (n < 2) return; from = at % n; at = (from + 1) % n; move = 0f; android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0f, 1f); a.setDuration(450); a.setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f));
+            a.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() { public void onAnimationUpdate(android.animation.ValueAnimator v) { move = (Float) v.getAnimatedValue(); invalidate(); } }); a.start();
+        }
+        private static void line(Canvas c, String t, TextPaint b, float x, float w, float see) {
+            b.setAlpha(Math.round(255 * see));
             StaticLayout l = new StaticLayout(t, b, (int) w, Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false);
             if (l.getLineCount() > 2) { String one = t.substring(0, l.getLineEnd(0)), two = U.fit(t.substring(l.getLineEnd(0)).trim(), b, w); l = new StaticLayout(one.trim() + "\n" + two, b, (int) w + 2, Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false); }
-            c.save(); c.translate(x, U.p(84) - l.getHeight() / 2f); l.draw(c); c.restore();
-            Paint o = new Paint(Paint.ANTI_ALIAS_FLAG); if (some) for (int i = 0; i < d.news.size(); i++) { o.setColor(i == at ? 0xFFFFFFFF : 0x59FFFFFF); c.drawCircle(x + U.p(4 + i * 14), U.p(140), U.p(i == at ? 4 : 3), o); }
+            c.save(); c.translate(x, U.p(84) - l.getHeight() / 2f); l.draw(c); c.restore(); b.setAlpha(255);
         }
     }
     static final class Playing extends Base {

@@ -1,2 +1,3 @@
 Put a photo here named after the profile, for example Sam.jpg.
+If it is the only photo, the greeting uses its name too.
 JPG or PNG, square works best. Then run Install Glass Home again.

@@ -15,6 +15,14 @@ final class Photos {
         if (f != null) { for (File x : f) { String n = x.getName(); int dot = n.lastIndexOf('.'); if (slug(dot > 0 ? n.substring(0, dot) : n).equals(slug(name))) hit = x; } if (hit == null && first && f.length == 1) hit = f[0]; }
         if (hit != null) { int s = U.p(180); Bitmap src = load(c, hit, null, s, s); if (src != null) { b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888); cover(new Canvas(b), src, s, s); src.recycle(); } } faces.put(k, b); return b;
     }
+    /** A single photo called sam.jpg also gives the greeting its name, unless the file name is a plain one like photo or image. */
+    static String called(Context c) {
+        File d = c.getExternalFilesDir("people"); File[] f = d == null ? null : d.listFiles(); if (f == null || f.length != 1) return null; return called(f[0].getName());
+    }
+    static String called(String file) {
+        int dot = file.lastIndexOf('.'); String n = dot > 0 ? file.substring(0, dot) : file; if (!n.matches("[A-Za-z]{2,20}") || n.toLowerCase(java.util.Locale.ROOT).matches("me|my|img|image|photo|pic|picture|profile|avatar|face|screenshot|download|guest|kids|untitled")) return null;
+        return n.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + n.substring(1);
+    }
     static void cover(Canvas c, Bitmap b, int w, int h) { float k = Math.max(w / (float) b.getWidth(), h / (float) b.getHeight()), x = (w - b.getWidth() * k) / 2, y = (h - b.getHeight() * k) / 2; c.drawBitmap(b, null, new RectF(x, y, w - x, h - y), new Paint(Paint.FILTER_BITMAP_FLAG)); }
     static Bitmap load(Context c, File f, String asset, int w, int h) {
         try {

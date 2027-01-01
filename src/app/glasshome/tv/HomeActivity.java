@@ -17,7 +17,7 @@ import java.util.*;
 public final class HomeActivity extends Activity implements Views.Watch {
     private Look look; private Data data; private final Music music = new Music(); private List<Apps.App> apps = new ArrayList<Apps.App>();
     private FrameLayout root, page; private ImageView wall; private Bitmap wallpaper; private ImageView dim; private String screen = "home", minute = ""; private int net = 2; private boolean shown, listening;
-    private TextView clock, tip; private Views.Weather weather; private Views.News news; private Views.Playing playing; private Views.Score score; private Views.Slide volume; private Views.Mini mini; private String menuFrom = "home"; private final Map<String, String> last = new HashMap<String, String>(); private String waiting; private int newsAt, scoreAt; private String input = ""; private final Handler h = new Handler();
+    private TextView clock, tip; private Views.Weather weather; private Views.News news; private Views.Playing playing; private Views.Score score; private Views.Slide volume; private Views.Mini mini; private String menuFrom = "home"; private final Map<String, String> last = new HashMap<String, String>(); private String waiting; private int newsAt, scoreAt; private long newsTurn; private String input = ""; private final Handler h = new Handler();
     private final Runnable tick = new Runnable() { public void run() { beat(); if (shown) h.postDelayed(this, 1000 - System.currentTimeMillis() % 1000 + 20); } };
     private final BroadcastReceiver packages = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { loadApps(); } };
 
@@ -30,7 +30,7 @@ public final class HomeActivity extends Activity implements Views.Watch {
         getExternalFilesDir("wallpapers"); getExternalFilesDir("people"); net = Data.net(this); String[] place = look.all.getString("place", "").split("\n"); boolean back = place.length == 2 && Math.abs(System.currentTimeMillis() - look.all.getLong("placeAt", 0)) < 12 * 3600000L; String at = back && b != null ? place[0] : "home"; waiting = back && place[0].equals(at) ? place[1] : null; show(at, waiting); asked(getIntent()); loadApps();
     }
     /** Lets the installer open one screen at a time to photograph it. Opens our own screens only. */
-    private boolean asked(Intent i) { String s = i == null ? null : i.getStringExtra("screen"); if (s == null || !Arrays.asList("home", "apps", "look", "quick", "profiles", "search", "settings", "inputs", "saver", "dock", "pick:news", "pick:sport").contains(s)) return false; if (s.equals("home")) Photos.forget(); show(s, null); return true; }
+    private boolean asked(Intent i) { String s = i == null ? null : i.getStringExtra("screen"); if (s == null || !Arrays.asList("home", "apps", "look", "quick", "profiles", "search", "settings", "inputs", "saver", "dock", "buttons", "pick:news", "pick:sport").contains(s)) return false; if (s.equals("home")) Photos.forget(); show(s, null); return true; }
     @Override public void dump(String p, java.io.FileDescriptor f, java.io.PrintWriter w, String[] a) { if (safe) { w.println(p + "SAFE SCREEN"); return; } w.println(p + "screen=" + screen + " net=" + net + " apps=" + apps.size() + " headlines=" + data.news.size() + " matches=" + data.matches.size() + " music=" + music.allowed + " " + data.status); }
     /** True after three starts in a row that each ended within ten seconds. */
     private boolean stuck() {
@@ -49,18 +49,19 @@ public final class HomeActivity extends Activity implements Views.Watch {
     private boolean safe;
     private void plain(LinearLayout l, String s, final Runnable a) { Button b = new Button(this); b.setText(s); b.setAllCaps(false); b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { try { a.run(); } catch (RuntimeException e) { Toast.makeText(HomeActivity.this, "That could not be opened", Toast.LENGTH_SHORT).show(); } } }); l.addView(b); }
     @Override protected void onDestroy() { if (safe) { super.onDestroy(); return; } if (listening) unregisterReceiver(packages); data.stop(); super.onDestroy(); }
-    @Override protected void onStart() { super.onStart(); if (safe) return; shown = true; h.removeCallbacks(tick); tick.run(); }
+    @Override protected void onStart() { super.onStart(); if (safe) return; shown = true; newsTurn = SystemClock.elapsedRealtime(); h.removeCallbacks(tick); tick.run(); }
     @Override protected void onStop() { if (safe) { super.onStop(); return; } shown = false; getSharedPreferences("health", 0).edit().putInt("starts", 0).apply(); remember(); h.removeCallbacks(tick); super.onStop(); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (safe || asked(i)) return; if (!screen.equals("home")) show("home", null); }
     /** Back returns to the exact item the person came from. */
     @Override public void onBackPressed() {
-        if (safe || screen.equals("home")) return; String to = "home"; if (screen.startsWith("menu:")) { show(menuFrom, "app:" + screen.substring(5)); return; } if (screen.equals("type:person")) to = "profiles"; else if (screen.startsWith("pick:") || screen.equals("type:name") || screen.equals("type:city") && "settings".equals(menuFrom)) to = "settings"; else if (screen.equals("dock")) to = menuFrom; else if (screen.equals("inputs")) to = "quick";
+        if (safe || screen.equals("home")) return; String to = "home"; if (screen.startsWith("menu:")) { show(menuFrom, "app:" + screen.substring(5)); return; } if (screen.equals("type:person")) to = "profiles"; else if (screen.startsWith("pick:") || screen.equals("buttons") || screen.equals("type:name") || screen.equals("type:city") && "settings".equals(menuFrom)) to = "settings"; else if (screen.equals("dock")) to = menuFrom; else if (screen.equals("inputs")) to = "quick";
         show(to, last.get(to));
     }
     /** The TV may close this app to give a film more memory, so the place is written down before leaving. */
     private void remember() { String t = tag(); look.all.edit().putString("place", (screen.equals("apps") ? "apps" : "home") + "\n" + (screen.equals("home") || screen.equals("apps") ? t : last.get("home"))).putLong("placeAt", System.currentTimeMillis()).apply(); }
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         if (screen.equals("saver")) { int k = e.getKeyCode(); if (k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_MUTE) return super.dispatchKeyEvent(e); if (e.getAction() == KeyEvent.ACTION_UP) show("home", null); return true; }
+        int job = safe ? Buttons.NONE : Buttons.job(e.getKeyCode(), -1, -1); if (job != Buttons.NONE) { if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && !Buttons.act(this, job)) note("This TV has no page for that"); return true; }
         return super.dispatchKeyEvent(e);
     }
 
@@ -77,6 +78,7 @@ public final class HomeActivity extends Activity implements Views.Watch {
         if (!m.equals(minute)) { minute = m; if (clock != null) clock.setText(m); if (!Scene.pick(this, look).equals(Scene.shown)) show(screen, tag()); else if (screen.equals("saver") && page.getChildCount() > 0) page.getChildAt(0).invalidate(); }
         int n = Data.net(this); if (n != net) { boolean back = n == 2; net = n; if (back) data.retry(); if (!screen.startsWith("type:") && !screen.equals("search") && !screen.equals("saver")) show(screen, tag()); }
         if (net == 2) data.tick(look);
+        if (news != null && screen.equals("home") && SystemClock.elapsedRealtime() - newsTurn >= 60000) { newsTurn = SystemClock.elapsedRealtime(); news.next(); newsAt = news.at; }
         if ((screen.equals("home") && playing != null || mini != null) && music.read(this)) { if (playing != null) playing.invalidate(); if (mini != null) mini.invalidate(); } if (volume != null) vol(0);
     }
     private void fresh() {
@@ -112,7 +114,7 @@ public final class HomeActivity extends Activity implements Views.Watch {
         dim.setVisibility(s.equals("home") || s.equals("quick") || s.equals("look") || s.equals("saver") ? View.GONE : View.VISIBLE);
         if (s.equals("saver")) { Views.Clock c = put(new Views.Clock(this, wallpaper), 0, 0, -1, -1); c.d = data; c.setFocusable(true); c.requestFocus(); return; }
         String first = null;
-        if (s.equals("home") || s.equals("quick")) first = home(); else if (s.equals("apps")) first = allApps(); else if (s.equals("look")) first = looks(); else if (s.equals("profiles")) first = profiles(); else if (s.equals("search")) first = search(); else if (s.equals("settings")) first = settings(); else if (s.equals("inputs")) first = inputs(); else if (s.equals("dock")) first = dockChooser(); else if (s.startsWith("menu:")) first = menu(s.substring(5)); else if (s.startsWith("pick:")) first = picker(s.substring(5)); else if (s.startsWith("type:")) first = typing(s.substring(5));
+        if (s.equals("home") || s.equals("quick")) first = home(); else if (s.equals("apps")) first = allApps(); else if (s.equals("look")) first = looks(); else if (s.equals("profiles")) first = profiles(); else if (s.equals("search")) first = search(); else if (s.equals("settings")) first = settings(); else if (s.equals("inputs")) first = inputs(); else if (s.equals("dock")) first = dockChooser(); else if (s.equals("buttons")) first = buttons(); else if (s.startsWith("menu:")) first = menu(s.substring(5)); else if (s.startsWith("pick:")) first = picker(s.substring(5)); else if (s.startsWith("type:")) first = typing(s.substring(5));
         if (!s.startsWith("menu:")) bar(); if (s.equals("quick")) { block(page); first = quick(); }
         View f = focus == null ? null : page.findViewWithTag(focus); if (f == null || !f.isFocusable()) f = page.findViewWithTag(first); if (f != null) f.requestFocus();
     }
@@ -131,11 +133,12 @@ public final class HomeActivity extends Activity implements Views.Watch {
     private Views.Face face(int i, String tag, boolean plus) { Views.Face f = new Views.Face(this, tag, look.tint(i), plus, this); if (!plus) f.photo = Photos.face(this, look.names().get(i), i == 0); return f; }
 
     private String home() {
+        if (look.who == 0 && look.name().equals("Me") && !look.all.getBoolean("named", false)) { String n = Photos.called(this); if (n != null) { List<String> l = look.names(); l.set(0, n); look.names(l); look.all.edit().putBoolean("named", true).apply(); } }
         Views.Face f = put(face(look.who, "Profile", false), 44, 24, 60, 60); f.says(look.name(), "").does(go("profiles"));
         int hr = Calendar.getInstance().get(Calendar.HOUR_OF_DAY); put(label((hr < 5 ? "Good night" : hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening") + (look.name().equals("Me") ? "" : ", " + look.name()), 24, U.semi, -1), 116, 30, 400, -2); put(label(date(), 17, U.medium, 0xD9FFFFFF), 116, 60, 400, -2);
         boolean w = look.on("Weather"), n = look.on("News"), m = look.on("Music"), on = net == 2; float x = 48, end = 1232 - (m ? 440 : 0);
         if (w) { float ww = !n && !m ? 420 : 270; weather = put(new Views.Weather(this, this), x, 306, ww, 164); weather.d = data; weather.online = on; weather.does(go("type:city")); x += ww + 20; }
-        if (n) { news = put(new Views.News(this, this), x, 306, end - x, 164); news.d = data; news.online = on; news.at = newsAt; final Views.News v = news; v.does(new Runnable() { public void run() { if (!data.news.isEmpty()) newsAt = v.at = (v.at + 1) % data.news.size(); v.invalidate(); } }); }
+        if (n) { news = put(new Views.News(this, this), x, 306, end - x, 164); news.d = data; news.online = on; news.at = newsAt; final Views.News v = news; v.does(new Runnable() { public void run() { v.next(); newsAt = v.at; newsTurn = SystemClock.elapsedRealtime(); } }); }
         if (m) { playing = put(new Views.Playing(this, this), n ? 812 : x, 306, 420, 164); playing.m = music; music.read(this); playing.does(new Runnable() { public void run() { if (!music.allowed) launch("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"); else music.toggle(); } }); }
         if (look.on("Scores")) { score = new Views.Score(this, this); FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-2, U.p(44), Gravity.CENTER_HORIZONTAL | Gravity.TOP); sp.topMargin = U.p(look.get("menu").equals("Words") ? 104 : 32); page.addView(score, sp); score.all = data.matches; score.at = scoreAt; score.setVisibility(on && score.now() != null ? View.VISIBLE : View.GONE); final Views.Score v = score; v.does(new Runnable() { public void run() { if (!v.all.isEmpty()) scoreAt = v.at = (v.at + 1) % v.all.size(); v.requestLayout(); v.invalidate(); } }); }
         final List<Apps.App> a = dock(); boolean sq = look.square(), large = look.get("size").equals("Large"); int max = Math.min(sq ? 9 : 6, a.size()); float tw = sq ? 96 : large ? 168 : 140, th = sq ? 96 : large ? 95 : 79, total = max * tw + Math.max(0, max - 1) * 20 + 44, left = (1280 - total) / 2;
@@ -237,10 +240,25 @@ public final class HomeActivity extends Activity implements Views.Watch {
         card("set Picture", Draw.SUN, 0xFF32ADE6, "Picture", "TV settings", 2, 2, 1, 1, h, open(Settings.ACTION_DISPLAY_SETTINGS)); k = card("set Your name", Draw.PERSON, 0xFFAF52DE, look.name(), "Your name", 3, 2, 1, 1, h, go("type:name")); k.face = Photos.face(this, look.name(), look.who == 0);
         String next = "Matches and scores"; for (Parse.Match m : data.matches) if (m.live || m.tag.equals("Next")) { next = m.home + (m.live ? " " + m.score + " " : " v ") + m.away + ", " + m.clock; break; } card("set Sport", Draw.BALL, 0xFF248A3D, data.league(), next, 4, 2, 2, 1, h, go("pick:sport"));
         card("set Hidden apps", Draw.EYE, gray, "Hidden apps", hidden == 0 ? "None" : "Show " + hidden, 0, 3, 1, 1, h, new Runnable() { public void run() { if (hidden > 0) { look.set("hidden", ""); show("settings", "set Hidden apps"); } } }); card("set Apps", Draw.GRID, gray, "Apps", "Manage", 1, 3, 1, 1, h, open(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, Settings.ACTION_APPLICATION_SETTINGS));
-        card("set All TV settings", Draw.GEAR, gray, "All TV settings", "Everything else on this TV", 2, 3, 2, 1, h, open(Settings.ACTION_SETTINGS)); card("set Saver", Draw.MOON, 0xFF3A3A8C, "Screensaver", "Start now", 4, 3, 1, 1, h, go("saver")); card("set About", Draw.INFO, gray, "About", "Glass Home 1.0", 5, 3, 1, 1, h, go("pick:about")); return "set Network";
+        card("set All TV settings", Draw.GEAR, gray, "All settings", "On this TV", 2, 3, 1, 1, h, open(Settings.ACTION_SETTINGS)); card("set Remote", Draw.CONTROLS, 0xFF248A3D, "Remote", "Buttons", 3, 3, 1, 1, h, go("buttons")); card("set Saver", Draw.MOON, 0xFF3A3A8C, "Screensaver", "Start now", 4, 3, 1, 1, h, go("saver")); card("set About", Draw.INFO, gray, "About", "Glass Home 1.2", 5, 3, 1, 1, h, go("pick:about")); return "set Network";
+    }
+    /** Shows whether the remote's Settings and Live TV buttons work, and can learn them from an unusual remote. */
+    private String buttons() {
+        title("Remote buttons"); final boolean on = Buttons.on(this); TextView t = label("", 24, U.semi, -1); put(t, 48, 620, 1184, 40);
+        t.setText(!on ? "These two buttons work only inside Glass Home until you turn on the helper." : Buttons.google(this) ? "Google's home screen is on, so it looks after these buttons." : "The button helper is on. If a button does nothing, choose it above to teach it.");
+        teach("Settings button", "Opens this TV's settings", Buttons.SETTINGS, Draw.GEAR, 0xFF636366, 0, on, t); teach("Live TV button", "Opens the channels", Buttons.TV, Draw.TV, 0xFFE5352B, 3, on, t);
+        Views.Card k = card("btn helper", Draw.CONTROLS, 0xFF248A3D, "Button helper", on ? "On" : "Off. Press OK to open Accessibility", 0, 2, 6, 1, 130, open(Settings.ACTION_ACCESSIBILITY_SETTINGS)); k.lit = on; return "btn " + Buttons.SETTINGS;
+    }
+    private void teach(final String name, String low, final int job, String icon, int color, int x, final boolean on, final TextView t) {
+        card("btn " + job, icon, color, name, low, x, 0, 3, 2, 130, new Runnable() { public void run() {
+            if (!on) { t.setText("Turn on the button helper first."); return; } t.setText("Now press the " + name + " on your remote.");
+            final boolean[] done = {false}; ResultReceiver r = new ResultReceiver(h) { @Override protected void onReceiveResult(int code, Bundle b) { done[0] = true; t.setText("Saved. The " + name + " will work in every app."); } };
+            try { startService(new Intent(HomeActivity.this, Buttons.class).putExtra("learn", job).putExtra("reply", r)); } catch (RuntimeException e) { t.setText("The button helper did not answer. Turn it off and on again."); return; }
+            h.postDelayed(new Runnable() { public void run() { if (!done[0]) t.setText("Nothing was received. This TV may keep that button to itself."); } }, 15500);
+        } });
     }
     private String picker(final String what) {
-        if (what.equals("about")) { title("About"); TextView t = label("Glass Home 1.0\n\nWeather by Open-Meteo.com (CC BY 4.0)\nHeadlines from BBC News\nMatches from TheSportsDB.com\nInter typeface, SIL Open Font License\nPhotos (CC0, CC BY-SA 2.0 and 4.0, cropped): T. Consonni, D. Baertschiger, kcpru, gregor,\nW. Beckwith, A. Ridley, the5sheepdev, N. Adnan, M. Niess, U. Nakade, Quangpraha,\nV. Drobinin, T. Lisbin, S. Stefancik, K. Roller, A. Pelletier", 24, U.medium, -1); t.setSingleLine(false); t.setLineSpacing(U.p(8), 1f); put(t, 48, 196, 1100, -2); return "Home"; }
+        if (what.equals("about")) { title("About"); TextView t = label("Glass Home 1.2\n\nWeather by Open-Meteo.com (CC BY 4.0)\nHeadlines from BBC News\nMatches from TheSportsDB.com\nInter typeface, SIL Open Font License\nPhotos (CC0, CC BY-SA 2.0 and 4.0, cropped): T. Consonni, D. Baertschiger, kcpru, gregor,\nW. Beckwith, A. Ridley, the5sheepdev, N. Adnan, M. Niess, U. Nakade, Quangpraha,\nV. Drobinin, T. Lisbin, S. Stefancik, K. Roller, A. Pelletier", 24, U.medium, -1); t.setSingleLine(false); t.setLineSpacing(U.p(8), 1f); put(t, 48, 196, 1100, -2); return "Home"; }
         title(what.equals("news") ? "Choose your news" : "Choose your sport"); String[][] o = what.equals("news") ? Data.TOPICS : Data.LEAGUES; String now = what.equals("news") ? data.topic() : data.league();
         int[][] at = {{0, 0, 3, 2}, {3, 0, 3, 1}, {3, 1, 3, 1}, {0, 2, 2, 1}, {2, 2, 2, 1}, {4, 2, 2, 1}}; boolean ns = what.equals("news"); String[] pics = ns ? new String[]{Draw.GLOBE, Draw.GLOBE, Draw.CUP, Draw.BALL, Draw.CHIP, Draw.CHART} : new String[]{Draw.BALL, Draw.CUP, Draw.BALL, Draw.BALL, Draw.BALL, Draw.HOOP}; int[] tint = {0xFFE8730C, 0xFF0A84FF, 0xFF5E5CE6, 0xFF248A3D, 0xFFAF52DE, 0xFFE5352B}; String[] sub = ns ? new String[]{"Stories from across the continent", "Global headlines", "All sports", "Matches and transfers", "Gadgets and the internet", "Money and markets"} : new String[]{"England", "Europe's top clubs", "Spain", "Italy", "Germany", "Basketball, USA"};
         for (int i = 0; i < Math.min(6, o.length); i++) { final String n = o[i][0]; Views.Card v = card("pick " + n, pics[i], tint[i], n, sub[i], at[i][0], at[i][1], at[i][2], at[i][3], 150, new Runnable() { public void run() { if (what.equals("news")) { data.topic(n); newsAt = 0; } else { data.league(n); scoreAt = 0; } show("settings", what.equals("news") ? "set News" : "set Sport"); } }); v.lit = n.equals(now); } return "pick " + now;

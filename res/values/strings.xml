@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="buttons_about">Makes the Settings and Live TV buttons on your remote work in every app when Google\'s home screen is turned off. It sees button presses only. It cannot read the screen and sends nothing anywhere.</string>
+</resources>

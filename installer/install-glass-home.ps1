@@ -10,6 +10,7 @@ param([string]$Tv = "", [switch]$Remove, [switch]$Report)
 $ErrorActionPreference = "Continue"
 $Pkg = "app.glasshome.tv"
 $Listener = "$Pkg/$Pkg.MusicAccess"
+$Helper = "$Pkg/$Pkg.Buttons"
 function Stop-Here($t) { Write-Host ""; Write-Host $t -ForegroundColor Yellow; exit 1 }
 
 $Adb = "$HOME\Downloads\platform-tools\adb.exe"
@@ -26,7 +27,7 @@ if (-not $Tv) {
     $Tv = (Read-Host "Type the 'IP address & Port' shown there").Trim()
     if (-not $Tv) { $Tv = $Last }
 }
-if ($Tv -notmatch "^[A-Za-z0-9.\-]+:\d{1,5}$") { Stop-Here "'$Tv' needs to look like 192.168.1.7:43943" }
+if ($Tv -notmatch "^[A-Za-z0-9.\-]+:\d{1,5}$") { Stop-Here "'$Tv' needs to look like 192.168.1.20:40123" }
 & $Adb connect $Tv 2>&1 | ForEach-Object { Write-Host "$_" }
 $state = (& $Adb -s $Tv get-state 2>&1 | Out-String).Trim()
 if ($state -ne "device") { Stop-Here "Could not reach the TV ($state). Check the address on the TV; the port changes. Nothing was changed." }
@@ -39,6 +40,12 @@ if ($Remove) {
     foreach ($g in "com.google.android.apps.tv.launcherx","com.google.android.tungsten.setupwraith") { & $Adb -s $Tv shell pm enable --user 0 $g 2>&1 | Out-Null }
     $on = (& $Adb -s $Tv shell pm list packages --user 0 -e com.google.android.apps.tv.launcherx 2>&1 | Out-String)
     if ($on -notmatch "launcherx") { Stop-Here "Google TV could not be turned back on, so Glass Home was kept." }
+    $now = (& $Adb -s $Tv shell settings get secure enabled_accessibility_services 2>&1 | Out-String).Trim()
+    if ($now -match [regex]::Escape($Pkg)) {
+        $keep = @($now -split ":" | Where-Object { $_ -and $_ -ne "null" -and -not $_.StartsWith("$Pkg/") })
+        if ($keep.Count) { & $Adb -s $Tv shell settings put secure enabled_accessibility_services ($keep -join ":") 2>&1 | Out-Null }
+        else { & $Adb -s $Tv shell settings delete secure enabled_accessibility_services 2>&1 | Out-Null; & $Adb -s $Tv shell settings put secure accessibility_enabled 0 2>&1 | Out-Null }
+    }
     & $Adb -s $Tv uninstall $Pkg 2>&1 | ForEach-Object { Write-Host "$_" }
     exit 0
 }
@@ -57,6 +64,25 @@ if ($allowed -notmatch [regex]::Escape($Pkg)) {
     Write-Host "access as a whole; this app uses it only to see and pause what is playing."
     if ((Read-Host "Allow it? (y/n)") -match "^[yY]") {
         & $Adb -s $Tv shell cmd notification allow_listener $Listener 2>&1 | ForEach-Object { Write-Host "$_" }
+    }
+}
+
+# The Settings and Live TV buttons can stop working once Google's home screen is off
+$was = (& $Adb -s $Tv shell settings get secure enabled_accessibility_services 2>&1 | Out-String).Trim()
+if ($was -match "error|exception") { Write-Host "Could not read the accessibility setting, so the button helper was skipped." -ForegroundColor Yellow }
+elseif ($was -notmatch [regex]::Escape("$Pkg/")) {
+    Write-Host ""
+    Write-Host "Remote buttons: with Google's home screen off, the Settings and Live TV buttons"
+    Write-Host "can stop working. Glass Home's button helper fixes that in every app. It uses"
+    Write-Host "Android's Accessibility access, sees button presses only, and cannot read the screen."
+    if ((Read-Host "Turn on the button helper? (y/n)") -match "^[yY]") {
+        $new = $Helper; if ($was -and $was -ne "null") { $new = "${was}:$Helper" }
+        & $Adb -s $Tv shell settings put secure enabled_accessibility_services $new 2>&1 | Out-Null
+        & $Adb -s $Tv shell settings put secure accessibility_enabled 1 2>&1 | Out-Null
+        # TCL only: lets the helper start with the TV. Other makes ignore this.
+        & $Adb -s $Tv shell cmd appops set $Pkg AUTO_START allow 2>&1 | Out-Null
+        $check = (& $Adb -s $Tv shell settings get secure enabled_accessibility_services 2>&1 | Out-String)
+        if ($check -match [regex]::Escape($Helper)) { Write-Host "The button helper is on." } else { Write-Host "The TV did not keep it. Turn it on in Settings > System > Accessibility." -ForegroundColor Yellow }
     }
 }
 
@@ -95,7 +121,7 @@ $Out = Join-Path $HOME ("TV-Audit\glass-home-test_" + (Get-Date -Format "yyyy-MM
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 Write-Host "Taking a picture of each screen. Please do not press the remote for about a minute."
 $first = $true
-foreach ($screen in "home","apps","look","quick","profiles","search","settings","dock","inputs","pick:news","pick:sport","saver","home") {
+foreach ($screen in "home","apps","look","quick","profiles","search","settings","dock","buttons","inputs","pick:news","pick:sport","saver","home") {
     & $Adb -s $Tv shell am start -n "$Pkg/.HomeActivity" --es screen $screen 2>&1 | Out-Null
     if ($first) { Start-Sleep -Seconds 12 } else { Start-Sleep -Seconds 3 }
     $name = $screen.Replace(":", "-"); if ($screen -eq "home" -and -not $first) { $name = "home-later" }
@@ -105,6 +131,18 @@ foreach ($screen in "home","apps","look","quick","profiles","search","settings",
     Write-Host "  $name"
 }
 & $Adb -s $Tv shell rm /data/local/tmp/glass-home.png 2>&1 | Out-Null
+# Try the two remote buttons for real and write down what the TV did
+$lines = @()
+foreach ($b in "Settings","Live TV / local channels") {
+    Write-Host ""
+    Read-Host "Press the $b button on the TV remote, wait two seconds, then press Enter here" | Out-Null
+    $top = (& $Adb -s $Tv shell dumpsys activity activities 2>&1 | Out-String) -split "`n" | Where-Object { $_ -match "ResumedActivity" } | Select-Object -First 2
+    $lines += "== $b"; $lines += $top
+    $lines += (& $Adb -s $Tv logcat -d -t 1500 2>&1 | Out-String) -split "`n" | Where-Object { $_ -match "KEYCODE_|keycode|GlobalKey|HotKey|Buttons" } | Select-Object -Last 25
+}
+$lines += "== helper"; $lines += (& $Adb -s $Tv shell dumpsys activity service "$Pkg/.Buttons" 2>&1 | Out-String)
+$lines | Out-File -Encoding utf8 (Join-Path $Out "buttons.txt")
+& $Adb -s $Tv shell am start -n "$Pkg/.HomeActivity" --es screen home 2>&1 | Out-Null
 & $Adb -s $Tv shell dumpsys activity "$Pkg/.HomeActivity" 2>&1 | Out-File -Encoding utf8 (Join-Path $Out "status.txt")
 & $Adb -s $Tv shell dumpsys meminfo $Pkg 2>&1 | Out-File -Encoding utf8 (Join-Path $Out "memory.txt")
 & $Adb -s $Tv logcat -d -t 3000 -s "AndroidRuntime:E" "GlassHome:V" 2>&1 | Out-File -Encoding utf8 (Join-Path $Out "messages.txt")
